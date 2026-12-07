@@ -1,6 +1,6 @@
 # Virtualized Cybersecurity & Enterprise Network Homelab
 
-A zero-cost, segmented virtual enterprise lab built in **Oracle VirtualBox** on Windows 10 (16 GB RAM host) using **pfSense CE**, **Snort IDS/IPS**, **Splunk Enterprise**, **Active Directory**, and **Ubuntu Server**. Designed to mirror real-world network segmentation, firewall policy enforcement, and SOC detection engineering.
+A zero-cost, segmented virtual enterprise lab built in **Oracle VirtualBox** on Windows 10 using **pfSense CE**, **Snort IDS/IPS**, **Splunk Enterprise**, **Active Directory**, and **Ubuntu Server**. Designed to mirror real-world network segmentation, firewall policy enforcement, and SOC detection engineering.
 
 ---
 
