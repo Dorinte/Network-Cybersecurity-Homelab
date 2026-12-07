@@ -73,21 +73,21 @@ An **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) is u
 <summary><strong>VirtualBox VM Hardware &amp; Network Adapters (8)</strong></summary>
 
 - **VM Name &amp; OS:** `pfSense-name-and-OS.png`
-  !(asdf)[Screenshots/Phase 1/pfSense/pfSense-name-and-OS.png]
+  [Screenshots/Phase%201/pfSense/pfSense-name-and-OS.png]
 - **Virtual Hardware (CPU &amp; RAM):** `pfSense-virtual-hardware.png`
-  [Screenshots/Phase 1/pfSense/pfSense-virtual-hardware.png]
+  [Screenshots/Phase%201/pfSense/pfSense-virtual-hardware.png]
 - **Virtual Disk Setup:** `pfSense-disc-usage.png`
-  [Screenshots/Phase 1/pfSense/pfSense-disc-usage.png]
+  [Screenshots/Phase%201/pfSense/pfSense-disc-usage.png]
 - **Adapter 1 (WAN - NAT Network):** `pfSense-adapter-1.png`
-  [Screenshots/Phase 1/pfSense/pfSense-adapter-1.png]
+  [Screenshots/Phase%201/pfSense/pfSense-adapter-1.png]
 - **Adapter 2 (MGMT - Host-Only):** `pfSense-adapter-2.png`
-  [Screenshots/Phase 1/pfSense/pfSense-adapter-2.png]
+  [Screenshots/Phase%201/pfSense/pfSense-adapter-2.png]
 - **Adapter 3 (CORP - Internal Network):** `pfSense-adapter-3.png`
-  [Screenshots/Phase 1/pfSense/pfSense-adapter-3.png]
+  [Screenshots/Phase%201/pfSense/pfSense-adapter-3.png]
 - **Adapter 4 (DMZ - Internal Network):** `pfSense-adapter-4.png`
-  [Screenshots/Phase 1/pfSense/pfSense-adapter-4.png]
+  [Screenshots/Phase%201/pfSense/pfSense-adapter-4.png]
 - **Console Interface Assignments:** `pfSense-WAN-and-LAN-assignments.png`
-  [Screenshots/Phase 1/pfSense/pfSense-WAN-and-LAN-assignments.png]
+  [Screenshots/Phase%201/pfSense/pfSense-WAN-and-LAN-assignments.png]
 
 </details>
 
@@ -95,15 +95,15 @@ An **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) is u
 <summary><strong>Interface Subnets &amp; DHCP Pools (5)</strong></summary>
 
 - **All Interfaces Configured:** `pfSense-all-interfaces-set.png`
-  [Screenshots/Phase 1/pfSense/pfSense-all-interfaces-set.png]
+  [Screenshots/Phase%201/pfSense/pfSense-all-interfaces-set.png]
 - **CORP Interface Static IP:** `Corp-vlan-set-web.png`
-  [Screenshots/Phase 1/pfSense/Corp-vlan-set-web.png]
+  [Screenshots/Phase%201/pfSense/Corp-vlan-set-web.png]
 - **CORP DHCP Range:** `Corp-dhcp-range-web.png`
-  [Screenshots/Phase 1/pfSense/Corp-dhcp-range-web.png]
+  [Screenshots/Phase%201/pfSense/Corp-dhcp-range-web.png]
 - **DMZ Interface Static IP:** `DMZ-vlan-set-web.png`
-  [Screenshots/Phase 1/pfSense/DMZ-vlan-set-web.png]
+  [Screenshots/Phase%201/pfSense/DMZ-vlan-set-web.png]
 - **DMZ DHCP Range:** `DMZ-dhcp-range-web.png`
-  [Screenshots/Phase 1/pfSense/DMZ-dhcp-range-web.png]
+  [Screenshots/Phase%201/pfSense/DMZ-dhcp-range-web.png]
 
 </details>
 
@@ -111,16 +111,15 @@ An **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) is u
 <summary><strong>Firewall Aliases &amp; Segmentation Rules (4)</strong></summary>
 
 - **RFC1918 IP Alias:** `firewall-rfc1918-web.png`
-  [Screenshots/Phase 1/pfSense/firewall-rfc1918-web.png]
+  [Screenshots/Phase%201/pfSense/firewall-rfc1918-web.png]
 - **WAN Firewall Rules:** `WAN-firewall-rules-web.png`
-  [Screenshots/Phase 1/pfSense/WAN-firewall-rules-web.png]
+  [Screenshots/Phase%201/pfSense/WAN-firewall-rules-web.png]
 - **CORP Firewall Rules:** `Corp-firewall-rules-web.png`
-  [Screenshots/Phase 1/pfSense/Corp-firewall-rules-web.png]
+  [Screenshots/Phase%201/pfSense/Corp-firewall-rules-web.png]
 - **DMZ Firewall Rules:** `DMZ-firewall-rules-web.png`
-  [Screenshots/Phase 1/pfSense/DMZ-firewall-rules-web.png]
+  [Screenshots/Phase%201/pfSense/DMZ-firewall-rules-web.png]
 
 </details>
-
 ---
 
 ## Roadmap
