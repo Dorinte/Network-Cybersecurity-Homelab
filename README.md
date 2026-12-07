@@ -125,15 +125,15 @@ An **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) is u
 <details>
 <summary><strong>Ubuntu Test VM &amp; Segmentation Verification (5)</strong></summary>
 
-- **Ubuntu Adapter 1 (Internal Network):** `Ubuntu-adapter1.png`<br>
+- **Ubuntu Adapter 1 (Internal Network):**<br>
   <img src="Screenshots/Phase%201/Ubuntu/Ubuntu-adapter1.png" alt="Ubuntu Adapter 1">
-- **Ubuntu RAM Allocation:** `ubuntu-RAM.png`<br>
+- **Ubuntu RAM Allocation:**<br>
   <img src="Screenshots/Phase%201/Ubuntu/ubuntu-RAM.png" alt="Ubuntu RAM">
-- **CORP Segmentation Test:** `Corp-segmentation-test.png`<br>
+- **CORP Segmentation Test:**<br>
   <img src="Screenshots/Phase%201/pfSense/Corp-segmentation-test.png" alt="CORP Segmentation Test">
-- **DMZ Segmentation Test:** `DMZ-segmentation-test.png`<br>
+- **DMZ Segmentation Test:**<br>
   <img src="Screenshots/Phase%201/pfSense/DMZ-segmentation-test.png" alt="DMZ Segmentation Test">
-- **pfSense Firewall Block Logs:** `pfSense-firewall-block-logs.png`<br>
+- **pfSense Firewall Block Logs:**<br>
   <img src="Screenshots/Phase%201/pfSense/pfSense-firewall-block-logs.png" alt="pfSense Firewall Block Logs">
 
 </details>
