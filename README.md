@@ -63,7 +63,8 @@ An **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) is u
 ### Verification & Troubleshooting Log
 - **64-bit Kernel Boot (`CPU doesn't support long mode`):** Switched VM OS profile to 64-bit and expanded the default 2 GB VDI to 20 GB in VirtualBox Virtual Media Manager so the installer recognized `ada0`.
 - **Virtual NIC Compatibility:** Switched all 4 virtual adapters to `Intel PRO/1000 MT Desktop` so the pfSense installer daemon and all interfaces (`em0`–`em3`) initialized cleanly.
-- **Segmentation Verification:** *(Pending Phase 2 Ubuntu DMZ VM boot — verify `10.0.20.x` outbound internet, blocked `10.0.10.1` / `10.0.99.1` pings, and firewall drop logs).*
+**Segmentation Verification (Passed):** Verified from Ubuntu Server that `CORP` (`10.0.10.100`) and `DMZ` (`10.0.20.100`) both reach outbound HTTPS (`curl -I https://example.com`), while cross-subnet traffic to `MGMT` (`10.0.99.1`) and `CORP` (`10.0.10.1`) is dropped and logged by pfSense.
+- **RAM Usage:** Almost nuked my laptop trying to install Ubuntu Server with my firefox tabs open. Closed unnecessary apps and delegated Ubuntu 1/2GB less RAM.
 
 ---
 
@@ -118,6 +119,22 @@ An **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) is u
   <img src="Screenshots/Phase%201/pfSense/Corp-firewall-rules-web.png" alt="CORP Firewall Rules">
 - **DMZ Firewall Rules:**<br>
   <img src="Screenshots/Phase%201/pfSense/DMZ-firewall-rules-web.png" alt="DMZ Firewall Rules">
+
+</details>
+
+<details>
+<summary><strong>Ubuntu Test VM &amp; Segmentation Verification (5)</strong></summary>
+
+- **Ubuntu Adapter 1 (Internal Network):** `Ubuntu-adapter1.png`<br>
+  <img src="Screenshots/Phase%201/Ubuntu/Ubuntu-adapter1.png" alt="Ubuntu Adapter 1">
+- **Ubuntu RAM Allocation:** `ubuntu-RAM.png`<br>
+  <img src="Screenshots/Phase%201/Ubuntu/ubuntu-RAM.png" alt="Ubuntu RAM">
+- **CORP Segmentation Test:** `Corp-segmentation-test.png`<br>
+  <img src="Screenshots/Phase%201/Ubuntu/Corp-segmentation-test.png" alt="CORP Segmentation Test">
+- **DMZ Segmentation Test:** `DMZ-segmentation-test.png`<br>
+  <img src="Screenshots/Phase%201/Ubuntu/DMZ-segmentation-test.png" alt="DMZ Segmentation Test">
+- **pfSense Firewall Block Logs:** `pfSense-firewall-block-logs.png`<br>
+  <img src="Screenshots/Phase%201/pfSense/pfSense-firewall-block-logs.png" alt="pfSense Firewall Block Logs">
 
 </details>
 
