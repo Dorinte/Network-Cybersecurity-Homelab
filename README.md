@@ -141,6 +141,6 @@ I created an **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0
 - **DMZ Segmentation Test:** `DMZ-segmentation-test.png`<br>
   <img src="Screenshots/Phase%201/pfSense/DMZ-segmentation-test.png" alt="DMZ Segmentation Test">
 - **pfSense Firewall Block Logs:** `pfSense-firewall-block-logs.png`<br>
-  <img src="Screenshots/Phase%201/pfSense/pfSense-firewall-block-logs.png" alt="pfSense Firewall Block Logs">
+  <img src="Screenshots/Phase%201/pfSense/pfsense-firewall-block-logs.png" alt="pfSense Firewall Block Logs">
 
 </details>
