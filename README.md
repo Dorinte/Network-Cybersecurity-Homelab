@@ -73,7 +73,7 @@ An **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) is u
 <summary><strong>VirtualBox VM Hardware &amp; Network Adapters (8)</strong></summary>
 
 - **VM Name &amp; OS:** `pfSense-name-and-OS.png`
-  [Screenshots/Phase 1/pfSense/pfSense-name-and-OS.png]
+  !(asdf)[Screenshots/Phase 1/pfSense/pfSense-name-and-OS.png]
 - **Virtual Hardware (CPU &amp; RAM):** `pfSense-virtual-hardware.png`
   [Screenshots/Phase 1/pfSense/pfSense-virtual-hardware.png]
 - **Virtual Disk Setup:** `pfSense-disc-usage.png`
