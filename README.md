@@ -144,3 +144,33 @@ I created an **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0
   <img src="Screenshots/Phase%201/pfSense/pfsense-firewall-block-logs.png" alt="pfSense Firewall Block Logs">
 
 </details>
+
+---
+
+## Phase 2: Enterprise Endpoints and DMZ Targets
+
+### DMZ Server (Ubuntu 24.04 LTS)
+
+I configured the Ubuntu Server VM as the DMZ target on `10.0.20.10`, pinned via a static DHCP mapping in pfSense. It runs OpenSSH (with password authentication left enabled for baseline brute-force testing in Phase 4) and Damn Vulnerable Web Application (DVWA) inside a Docker container on port 80.
+
+| Setting | Value |
+| :--- | :--- |
+| **OS** | Ubuntu Server 24.04 LTS (64-bit) |
+| **Resources** | 1 GB RAM (2 GB during install), 2 vCPUs, 25 GB VDI |
+| **Network** | `Internal Network: dmz` (MAC-pinned in pfSense) |
+| **Services** | OpenSSH , DVWA Docker container  |
+
+#### Issues Run Into and Fixes
+- **Reaching the DMZ from the Windows 10 Host (`MGMT`):** Because my Windows 10 Host-Only adapter (`10.0.99.2`) has no default gateway, requests to `10.0.20.10` were leaving through my home Wi-Fi router instead of pfSense. Adding persistent static routes on Windows 10 (`route -p add 10.0.20.0 mask 255.255.255.0 10.0.99.1` and `10.0.10.0`) routed `MGMT` traffic straight through `10.0.99.1`, allowing DVWA to load at `http://10.0.20.10`.
+
+<details>
+<summary><strong>DMZ Server &amp; DVWA Screenshots (3)</strong></summary>
+
+- **Static IP, OpenSSH, and Docker Status:**<br>
+  <img src="Screenshots/Phase%202/DMZ/DMZ-static-ip-ssh-docker.png" alt="DMZ Static IP, OpenSSH, and Docker">
+- **pfSense Static DHCP Mapping:**<br>
+  <img src="Screenshots/Phase%202/DMZ/pfSense-dmz-static-mapping.png" alt="pfSense DMZ Static Mapping">
+- **DVWA Accessible from MGMT:**<br>
+  <img src="Screenshots/Phase%202/DMZ/DMZ-dvwa-web-access.png" alt="DVWA Web Access">
+
+</details>
