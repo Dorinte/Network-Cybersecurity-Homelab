@@ -173,11 +173,10 @@ I configured the Ubuntu Server VM on `10.0.20.10` as the DMZ target, pinned thro
 
 - **Static IP, OpenSSH, and Docker Status:**<br>
   <img src="Screenshots/Phase%202/DMZ/DMZ-static-ip-ssh-docker.png" alt="DMZ Static IP, OpenSSH, and Docker">
-
 - **DVWA Login &amp; Web Reachability from Host:**<br>
-  <img src="Screenshots/Phase%202/DMZ/DMZ-dvwa-web.png" alt="DVWA Web Reachability">
-- **Windows Host Persistent Static Routes:**<br>
-  <img src="Screenshots/Phase%202/DMZ/DMZ-host-static-routes.png" alt="Windows Host Static Routes">
+  <img src="Screenshots/Phase%202/DMZ/DMZ-dvwa-web-access.png" alt="DVWA Web Access">
+- **pfSense DMZ Static DHCP Mapping:**<br>
+  <img src="Screenshots/Phase%202/DMZ/pfSense-dmz-static-mapping.png" alt="pfSense DMZ Static Mapping">
 
 </details>
 
@@ -195,14 +194,22 @@ I set up a Windows Server 2022 Evaluation VM on the `CORP` network (`10.0.10.10`
 | **Domain / Services** | `corp.homelab.lan` (AD DS, DNS, Auditing GPO) |
 
 <details>
-<summary><strong>Domain Controller (`DC01`) Screenshots (3)</strong></summary>
+<summary><strong>Domain Controller (`DC01`) Screenshots (7)</strong></summary>
 
-- **AD DS Domain Promotion &amp; Users:**<br>
-  <img src="Screenshots/Phase%202/DC01/DC01-ad-users.png" alt="DC01 AD Users and Computers">
-- **DNS Forwarder &amp; Outbound Verification:**<br>
-  <img src="Screenshots/Phase%202/DC01/DC01-dns-forwarder.png" alt="DC01 DNS Forwarder">
-- **Process Creation &amp; PowerShell Auditing GPO:**<br>
-  <img src="Screenshots/Phase%202/DC01/DC01-auditing-gpo.png" alt="DC01 Auditing GPO">
+- **Static IP &amp; Hostname Configuration:**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-static-ip-hostname.png" alt="DC01 Static IP and Hostname">
+- **Server Manager (AD DS):**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-server-manager-ad-ds.png" alt="DC01 Server Manager AD DS">
+- **Server Manager (DNS):**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-server-manager-dns.png" alt="DC01 Server Manager DNS">
+- **Admin Domain Account:**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-admin-user.png" alt="DC01 Admin User">
+- **Standard Domain Account:**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-standard-user.png" alt="DC01 Standard User">
+- **PowerShell Auditing GPO:**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-gpo-powershell.png" alt="DC01 PowerShell GPO">
+- **Process Creation Auditing GPO:**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-gpo-auditing.png" alt="DC01 Process Auditing GPO">
 
 </details>
 
@@ -225,13 +232,11 @@ I installed a Windows 10 Pro workstation VM on the `CORP` subnet, joined it to `
 - **Broken CSS rendering in legacy Edge:** The default Edge browser packaged with this Windows 10 image could not render stylesheets properly, breaking page layouts. Installing Firefox resolved the display issues.
 
 <details>
-<summary><strong>Windows 10 Client (`WS01`) &amp; Sysmon Screenshots (3)</strong></summary>
+<summary><strong>Windows 10 Client (`WS01`) &amp; Sysmon Screenshots (2)</strong></summary>
 
 - **Domain Join Verification:**<br>
   <img src="Screenshots/Phase%202/WS01/WS01-domain-joined.png" alt="WS01 Domain Joined">
-- **Sysmon Service Running:**<br>
-  <img src="Screenshots/Phase%202/WS01/WS01-sysmon-service.png" alt="WS01 Sysmon Service">
 - **Sysmon Event Logs:**<br>
-  <img src="Screenshots/Phase%202/WS01/WS01-sysmon-events.png" alt="WS01 Sysmon Events">
+  <img src="Screenshots/Phase%202/WS01/WS01-sysmon-event-logs.png" alt="WS01 Sysmon Event Logs">
 
 </details>
