@@ -5,7 +5,7 @@ This homelab runs virtualized inside Oracle VirtualBox on a Windows 10 host mach
 ## Roadmap
 
 - [x] **Phase 1:** VirtualBox networking, pfSense CE setup, subnetting, and firewall rules
-- [ ] **Phase 2:** Ubuntu Server DMZ (OpenSSH and DVWA), Windows Server AD Domain Controller, Windows 10 client with Sysmon
+- [x] **Phase 2:** Ubuntu Server DMZ (OpenSSH and DVWA), Windows Server AD Domain Controller, Windows 10 client with Sysmon
 - [ ] **Phase 3:** Snort IDS/IPS tuning, custom `local.rules`, and Splunk log ingestion and alerting
 - [ ] **Phase 4:** Controlled attack testing (Kali Linux and Atomic Red Team) and incident write-ups
 
