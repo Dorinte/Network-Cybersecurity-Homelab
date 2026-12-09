@@ -174,12 +174,3 @@ I configured the Ubuntu Server VM as the DMZ target on `10.0.20.10`, pinned via 
   <img src="Screenshots/Phase%202/DMZ/DMZ-dvwa-web-access.png" alt="DVWA Web Access">
 
 </details>
-
-┌────────────────────┬──────────────────────────────────────────────────────────────────────┐
-  │ Component          │ Configuration                                                        │
-  ├────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ Hypervisor         │ Oracle VirtualBox 7.2.22 (Windows 10 Host, 16 GB RAM)                │
-  │ Router / Firewall  │ pfSense CE (FreeBSD 64-bit, UFS/GPT, 1.5 GB RAM, 2 vCPUs, 20 GB VDI) │
-  │ Virtual NIC Driver │ Intel PRO/1000 MT Desktop on all 4 adapters                          │
-  └────────────────────┴──────────────────────────────────────────────────────────────────────┘
-  Interface and Subnet Plan
