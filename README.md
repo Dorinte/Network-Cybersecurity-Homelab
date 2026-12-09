@@ -1,6 +1,6 @@
 # Cybersecurity & Networking Homelab
 
-This is a virtualized cybersecurity and networking homelab running in Oracle VirtualBox on a Windows 10 host (16 GB RAM). My goal is to move beyond simulations and get hands-on practice with network segmentation, firewall rule design, Windows Active Directory, Snort IDS/IPS, and Splunk log analysis using free software.
+This homelab runs virtualized inside Oracle VirtualBox on a Windows 10 host machine (16 GB RAM). I built it to get practical experience with network segmentation, firewall rule design, Windows Active Directory, Snort IDS/IPS, and Splunk log ingestion without needing paid software or physical gear.
 
 ## Roadmap
 
@@ -13,7 +13,7 @@ This is a virtualized cybersecurity and networking homelab running in Oracle Vir
 
 ## Phase 1: Core Network and Firewall Segmentation
 
-In Phase 1, I set up pfSense CE as the central router and firewall for three separate internal subnets, isolated them with firewall rules, and verified that traffic is properly segmented using an Ubuntu Server test VM.
+In Phase 1, I set up pfSense CE to handle routing and firewall filtering across three isolated internal subnets. Once the rules were in place, I used an Ubuntu Server test VM to confirm that traffic between the networks was segmented properly.
 
 ### Hardware and Virtualization Setup
 
@@ -32,20 +32,22 @@ In Phase 1, I set up pfSense CE as the central router and firewall for three sep
 | `CORP` (`em2`) | Internal Network | `corp` | `10.0.10.1/24` | `10.0.10.100` to `10.0.10.200` | Corporate Windows AD Domain Controller and clients |
 | `DMZ` (`em3`) | Internal Network | `dmz` | `10.0.20.1/24` | `10.0.20.100` to `10.0.20.200` | Public-facing Ubuntu Server targets (OpenSSH, DVWA) |
 
-*Note: VirtualBox's built-in DHCP server on the Host-Only adapter is disabled so pfSense handles all DHCP leases.*
+*Note: I disabled VirtualBox's built-in DHCP server on the Host-Only adapter so pfSense handles every DHCP lease instead.*
 
 ---
 
 ### Firewall Rules and Segmentation
 
-I created an **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) so the DMZ can be blocked from reaching any private subnet in a single rule. pfSense evaluates rules from top to bottom.
+I set up an `RFC1918` IP alias covering `10.0.0.0/8`, `172.16.0.0/12`, and `192.168.0.0/16`. This allowed me to block the DMZ from reaching any private internal subnet with a single rule.
 
 #### `MGMT` Rules
+
 | Action | Protocol | Source | Destination | Port | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Pass | Any | `MGMT subnets` | `Any` | Any | Full admin access to pfSense and lab subnets |
 
 #### `CORP` Rules
+
 | Action | Protocol | Source | Destination | Port | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Pass | TCP/UDP | `CORP subnets` | `CORP address` | `53` | DNS queries to pfSense |
@@ -54,6 +56,7 @@ I created an **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0
 | Pass | Any | `CORP subnets` | `Any` | Any | Outbound internet access |
 
 #### `DMZ` Rules
+
 | Action | Protocol | Source | Destination | Port | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Pass | TCP/UDP | `DMZ subnets` | `DMZ address` | `53` | DNS queries to pfSense |
@@ -62,16 +65,17 @@ I created an **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0
 
 ---
 
-### Issues Run Into and Fixes
+### Issues I Ran Into and Fixes
 
-- **64-bit boot and storage errors (`CPU doesn't support long mode` / no valid disk):** VirtualBox's `Other 64-bit` preset defaulted the virtual disk to 2 GB, which the pfSense installer rejected. Switching the VM profile to 64-bit and resizing `pfSense.vdi` to 20 GB in Virtual Media Manager fixed both.
-- **NIC compatibility:** The pfSense installer daemon and `em1` through `em3` would not initialize cleanly until all four adapters were set to `Intel PRO/1000 MT Desktop`.
-- **Ubuntu 24.04 installer crash and DHCP renewal:** Ubuntu Server's live installer crashed at 1 GB RAM, so I bumped it to 2 GB for the install and dropped it back to 1 GB afterward. When switching the test VM between `corp` and `dmz`, `dhclient` created duplicate IPs on the NIC, so I used `systemd-networkd` / `netplan apply` instead.
-- **VirtualBox NAT ICMP behavior:** `ping 1.1.1.1` failed behind VirtualBox's double-NAT even though `curl -I https://example.com` succeeded, confirming DNS, routing, and NAT were working. Internal `ping` tests between subnets still worked normally to verify firewall drops.
+- **64-bit boot and storage errors (`CPU doesn't support long mode` / no valid disk):** VirtualBox's "Other 64-bit" template defaulted the virtual drive size to only 2 GB, which caused the pfSense installer to fail. Changing the VM version profile to FreeBSD (64-bit) and expanding `pfSense.vdi` to 20 GB using Virtual Media Manager resolved the issue.
+- **NIC compatibility:** The installer kernel and network interfaces `em1` through `em3` failed to initialize cleanly until I changed all four virtual network adapters to `Intel PRO/1000 MT Desktop`.
+- **Ubuntu 24.04 installer crash and DHCP lease conflicts:** The Ubuntu Server live installer repeatedly ran out of memory and crashed with only 1 GB allocated, so I temporarily bumped it up to 2 GB during installation before bringing it back down to 1 GB. Later on, when moving the test VM between `corp` and `dmz`, `dhclient` ended up assigning duplicate IP addresses to the same adapter. I switched over to managing it through `systemd-networkd` and running `netplan apply` whenever swapping networks.
+- **VirtualBox NAT ICMP behavior:** Running `ping 1.1.1.1` failed from behind VirtualBox's NAT network due to ICMP handling, even though web requests via `curl -I https://example.com` resolved immediately. This confirmed that DNS, outbound routing, and NAT were functioning properly. Local ICMP traffic between internal subnets still operated as expected, which allowed me to use standard ping tests to confirm firewall drops.
 
 ### Segmentation Test Results
-- **From `CORP` (`10.0.10.100`):** Outbound HTTPS (`curl -I https://example.com`) succeeded, and pings to `10.0.99.1` (`MGMT`) were blocked.
-- **From `DMZ` (`10.0.20.100`):** Outbound HTTPS succeeded, and pings to both `10.0.10.1` (`CORP`) and `10.0.99.1` (`MGMT`) were dropped and logged in pfSense.
+
+- **From `CORP` (`10.0.10.100`):** Outbound HTTPS web traffic succeeded (`curl -I https://example.com`), while ICMP pings destined for `10.0.99.1` (`MGMT`) were completely blocked.
+- **From `DMZ` (`10.0.20.100`):** Outbound HTTPS traffic worked properly, and pings toward `10.0.10.1` (`CORP`) and `10.0.99.1` (`MGMT`) were dropped and recorded in the pfSense system logs.
 
 ---
 
@@ -151,26 +155,83 @@ I created an **`RFC1918` IP Alias** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0
 
 ### DMZ Server (Ubuntu 24.04 LTS)
 
-I configured the Ubuntu Server VM as the DMZ target on `10.0.20.10`, pinned via a static DHCP mapping in pfSense. It runs OpenSSH (with password authentication left enabled for baseline brute-force testing in Phase 4) and Damn Vulnerable Web Application (DVWA) inside a Docker container on port 80.
+I configured the Ubuntu Server VM on `10.0.20.10` as the DMZ target, pinned through a static DHCP mapping in pfSense. On this machine, I set up OpenSSH (leaving password authentication enabled so I can use it for brute-force testing in Phase 4) along with Damn Vulnerable Web Application (DVWA) running in a Docker container on port 80.
 
 | Setting | Value |
 | :--- | :--- |
 | **OS** | Ubuntu Server 24.04 LTS (64-bit) |
 | **Resources** | 1 GB RAM (2 GB during install), 2 vCPUs, 25 GB VDI |
 | **Network** | `Internal Network: dmz` (MAC-pinned in pfSense) |
-| **Services** | OpenSSH , DVWA Docker container  |
+| **Services** | OpenSSH, DVWA Docker container |
 
-#### Issues Run Into and Fixes
-- **Reaching the DMZ from the Windows 10 Host (`MGMT`):** Because my Windows 10 Host-Only adapter (`10.0.99.2`) has no default gateway, requests to `10.0.20.10` were leaving through my home Wi-Fi router instead of pfSense. Adding persistent static routes on Windows 10 (`route -p add 10.0.20.0 mask 255.255.255.0 10.0.99.1` and `10.0.10.0`) routed `MGMT` traffic straight through `10.0.99.1`, allowing DVWA to load at `http://10.0.20.10`.
+#### Issues I Ran Into and Fixes
+
+- **Reaching the DMZ from the Windows 10 Host (`MGMT`):** The VirtualBox Host-Only adapter on Windows (`10.0.99.2`) does not have a default gateway configured, so connection attempts to `10.0.20.10` were routing out through my physical Wi-Fi adapter rather than pfSense. To resolve this, I added persistent static routes in Windows (`route -p add 10.0.20.0 mask 255.255.255.0 10.0.99.1` and `route -p add 10.0.10.0 mask 255.255.255.0 10.0.99.1`). This directed traffic bound for the lab subnets through `10.0.99.1`, which allowed DVWA to load properly in the browser at `http://10.0.20.10`.
 
 <details>
 <summary><strong>DMZ Server &amp; DVWA Screenshots (3)</strong></summary>
 
 - **Static IP, OpenSSH, and Docker Status:**<br>
   <img src="Screenshots/Phase%202/DMZ/DMZ-static-ip-ssh-docker.png" alt="DMZ Static IP, OpenSSH, and Docker">
-- **pfSense Static DHCP Mapping:**<br>
-  <img src="Screenshots/Phase%202/DMZ/pfSense-dmz-static-mapping.png" alt="pfSense DMZ Static Mapping">
-- **DVWA Accessible from MGMT:**<br>
-  <img src="Screenshots/Phase%202/DMZ/DMZ-dvwa-web-access.png" alt="DVWA Web Access">
+
+- **DVWA Login &amp; Web Reachability from Host:**<br>
+  <img src="Screenshots/Phase%202/DMZ/DMZ-dvwa-web.png" alt="DVWA Web Reachability">
+- **Windows Host Persistent Static Routes:**<br>
+  <img src="Screenshots/Phase%202/DMZ/DMZ-host-static-routes.png" alt="Windows Host Static Routes">
+
+</details>
+
+---
+
+### Active Directory Domain Controller (`DC01`)
+
+I set up a Windows Server 2022 Evaluation VM on the `CORP` network (`10.0.10.10`) and promoted it to domain controller for `corp.homelab.lan`. After getting AD DS and internal DNS running, I pointed a DNS forwarder back to pfSense (`10.0.10.1`) for external resolution. From there, I updated pfSense's `CORP` DHCP scope to hand out `10.0.10.10` as the primary DNS server to client machines, set up dedicated standard and administrative domain accounts, and configured Group Policy auditing for PowerShell and process creation events.
+
+| Setting | Value |
+| :--- | :--- |
+| **OS** | Windows Server 2022 Standard Evaluation (Desktop Experience) |
+| **Resources** | 2 GB RAM |
+| **Network** | `Internal Network: corp` (`10.0.10.10/24`, Gateway `10.0.10.1`) |
+| **Domain / Services** | `corp.homelab.lan` (AD DS, DNS, Auditing GPO) |
+
+<details>
+<summary><strong>Domain Controller (`DC01`) Screenshots (3)</strong></summary>
+
+- **AD DS Domain Promotion &amp; Users:**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-ad-users.png" alt="DC01 AD Users and Computers">
+- **DNS Forwarder &amp; Outbound Verification:**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-dns-forwarder.png" alt="DC01 DNS Forwarder">
+- **Process Creation &amp; PowerShell Auditing GPO:**<br>
+  <img src="Screenshots/Phase%202/DC01/DC01-auditing-gpo.png" alt="DC01 Auditing GPO">
+
+</details>
+
+---
+
+### Windows 10 Client (`WS01`) and Sysmon
+
+I installed a Windows 10 Pro workstation VM on the `CORP` subnet, joined it to `corp.homelab.lan`, and deployed Sysinternals Sysmon using the SwiftOnSecurity configuration profile (`sysmon64.exe -accepteula -i sysmonconfig-export.xml`). This gives the lab visibility into process creation, network connections, and file creation events, generating the endpoint telemetry needed for SIEM ingestion in Phase 3.
+
+| Setting | Value |
+| :--- | :--- |
+| **OS** | Windows 10 Pro (64-bit) |
+| **Network** | `Internal Network: corp` (DHCP from pfSense, DNS `10.0.10.10`) |
+| **Domain** | `corp.homelab.lan` |
+| **Telemetry** | Sysinternals Sysmon (SwiftOnSecurity config) |
+
+#### Issues Run Into and Fixes
+
+- **Domain join failure after renaming the workstation:** Trying to join `corp.homelab.lan` right after changing the computer name failed with a domain error. A reboot was required first so the new hostname could register with Windows, after which the machine joined the domain with no issues.
+- **Broken CSS rendering in legacy Edge:** The default Edge browser packaged with this Windows 10 image could not render stylesheets properly, breaking page layouts. Installing Firefox resolved the display issues.
+
+<details>
+<summary><strong>Windows 10 Client (`WS01`) &amp; Sysmon Screenshots (3)</strong></summary>
+
+- **Domain Join Verification:**<br>
+  <img src="Screenshots/Phase%202/WS01/WS01-domain-joined.png" alt="WS01 Domain Joined">
+- **Sysmon Service Running:**<br>
+  <img src="Screenshots/Phase%202/WS01/WS01-sysmon-service.png" alt="WS01 Sysmon Service">
+- **Sysmon Event Logs:**<br>
+  <img src="Screenshots/Phase%202/WS01/WS01-sysmon-events.png" alt="WS01 Sysmon Events">
 
 </details>
