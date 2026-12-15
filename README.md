@@ -240,3 +240,123 @@ I installed a Windows 10 Pro workstation VM on the `CORP` subnet, joined it to `
   <img src="Screenshots/Phase%202/WS01/WS01-sysmon-event-logs.png" alt="WS01 Sysmon Event Logs">
 
 </details>
+
+---
+
+## Phase 3: Snort IDS and Splunk SIEM Deployment
+
+In Phase 3, I set up Snort on pfSense in alert-only IDS mode to watch `DMZ` traffic and added custom detection rules. I also built a Splunk Enterprise VM on the `MGMT` subnet to collect logs from pfSense, Snort, Ubuntu (`DMZ`), `DC01`, and `WS01` (including Sysmon). Once logs were flowing in, I moved the detection logic from my `Python-Auth-Log-Analyzer` project into scheduled Splunk SPL alerts and a SOC overview dashboard.
+
+### Snort IDS and Custom Rules (`pfSense`)
+
+After installing the `snort` package on pfSense, I turned on the Emerging Threats Open ruleset and assigned Snort to the `DMZ` interface in IDS mode, keeping **Block Offenders** turned off while tuning. I also enabled **Send Alerts to System Logs** so pfSense forwards Snort alerts to Splunk alongside the regular firewall logs. From there, I added four custom rules (`sid:1000001` through `sid:1000004`) to catch Nmap SYN scans, SSH brute-force spikes, oversized outbound ICMP payloads, and oversized outbound DNS queries.
+
+```text
+alert tcp any any -> 10.0.20.0/24 any (msg:"CUSTOM: Possible Nmap SYN Scan against DMZ"; flags:S; detection_filter:track by_src, count 15, seconds 5; sid:1000001; rev:1;)
+alert tcp any any -> 10.0.20.10 22 (msg:"CUSTOM: Possible SSH Brute-Force Spike to DMZ"; flags:S; detection_filter:track by_src, count 5, seconds 30; sid:1000002; rev:1;)
+alert icmp 10.0.20.0/24 any -> any any (msg:"CUSTOM: Large Outbound ICMP Payload from DMZ (Possible Exfil)"; dsize:>100; sid:1000003; rev:1;)
+alert udp 10.0.20.0/24 any -> any 53 (msg:"CUSTOM: Oversized Outbound DNS Query from DMZ"; dsize:>120; sid:1000004; rev:1;)
+```
+
+### Splunk Enterprise and Log Ingestion
+
+| Component | Configuration |
+| :--- | :--- |
+| **OS** | Ubuntu Server 24.04 LTS (64-bit) |
+| **Resources** | 3-4 GB RAM (2 GB during install), 2 vCPUs, 30 GB VDI |
+| **Network** | `Host-Only Adapter` (`10.0.99.5/24`, static DHCP mapping on `MGMT`) |
+| **Indexes** | `firewall`, `ids`, `linux`, `windows` |
+| **Inputs** | UDP `5140` (`syslog` for pfSense/Snort via `props.conf` & `transforms.conf` routing), TCP `9997` (Universal Forwarders) |
+
+- **pfSense & Snort:** I set pfSense remote logging to point at `10.0.99.5:5140` over `MGMT`. On Splunk, `props.conf` and `transforms.conf` regex rules sort `snort[` events into `index=ids` and firewall logs into `index=firewall`.
+- **DMZ Server (`ubuntuworkstation`):** The Linux Universal Forwarder ships `/var/log/auth.log` and `/var/log/syslog` to `index=linux`. On `DMZ`, I placed a `Pass` rule above `Block RFC1918` that only allows TCP `9997` to `10.0.99.5`.
+- **Windows Endpoints (`DC01` & `WS01`):** Both machines run the Windows Universal Forwarder (allowed through a `CORP -> 10.0.99.5:9997` `Pass` rule) to send `Security`, `System`, `Application`, `Microsoft-Windows-PowerShell/Operational`, and `Microsoft-Windows-Sysmon/Operational` logs into `index=windows`.
+
+### Scheduled SPL Alerts and SOC Dashboard
+
+I recreated three scheduled alerts (`*/15 * * * *` cron schedule) modeled after `Python-Auth-Log-Analyzer` and put together a 4-panel `Homelab SOC Overview` dashboard. The panels show log volume by index and host, Snort IDS alert trends, failed vs. accepted SSH logins, and the top Sysmon process executions on `WS01`.
+
+- **SSH Brute-Force Spike (5+ failed attempts from one IP):**
+  ```spl
+  index=linux sourcetype=linux_secure ("Failed password" OR "Invalid user")
+  | rex field=_raw "from (?<src_ip>\d{1,3}(?:\.\d{1,3}){3})"
+  | stats count as failed_attempts, values(user) as targeted_users by src_ip
+  | where failed_attempts >= 5
+  ```
+- **SSH Success After Multiple Failures:**
+  ```spl
+  index=linux sourcetype=linux_secure ("Failed password" OR "Accepted password" OR "Accepted publickey")
+  | rex field=_raw "from (?<src_ip>\d{1,3}(?:\.\d{1,3}){3})"
+  | eval is_fail=if(like(_raw,"%Failed password%"),1,0), is_success=if(like(_raw,"%Accepted %"),1,0)
+  | stats sum(is_fail) as failed_count, sum(is_success) as success_count, values(user) as users by src_ip
+  | where failed_count >= 3 AND success_count >= 1
+  ```
+- **Off-Hours SSH Login (before 08:00 or after 18:00):**
+  ```spl
+  index=linux sourcetype=linux_secure ("Accepted password" OR "Accepted publickey")
+  | rex field=_raw "for (?:invalid user )?(?<user>\S+) from (?<src_ip>\d{1,3}(?:\.\d{1,3}){3})"
+  | eval hour=tonumber(strftime(_time,"%H"))
+  | where hour < 8 OR hour >= 18
+  | table _time, host, user, src_ip, _raw
+  ```
+
+### Issues Run Into and Fixes
+
+- **Splunk startup failure (`MinFreeSpace=5000`):** Ubuntu Server's default LVM layout left most of the 30 GB virtual disk unallocated, so `/` only had 868 MB free and `splunkd` exited on startup. To fix this, I expanded `/dev/ubuntu-vg/ubuntu-lv` with `lvextend` and `resize2fs` and lowered `minFreeSpace` to `500` in `/opt/splunk/etc/system/local/server.conf`.
+- **Static DHCP IP conflict on `MGMT`:** pfSense rejected `10.0.99.10` because static mappings have to sit outside the dynamic DHCP pool (`10.0.99.10` to `10.0.99.100`). I assigned `10.0.99.5` to the Splunk VM instead.
+- **Sysmon `errorCode=5` (Access Denied) and clock skew on `WS01`:** The Windows Universal Forwarder could not subscribe to `Microsoft-Windows-Sysmon/Operational` under its default service account, and `WS01`'s clock was ~2.5 hours behind, which hid new events from recent searches. I switched the `SplunkForwarder` service to `LocalSystem` (`sc.exe config SplunkForwarder obj= LocalSystem`), resynced the clock (`w32tm /resync /force`), and disabled `wuauserv` and `SysMain` to stop `TiWorker.exe` from thrashing the disk, which got Sysmon events coming through.
+- **Real-time search timeout (`rt_`):** Running a real-time search on the Splunk VM hit a 77-second config initialization timeout. I cleared the active `rt_` jobs and switched to fixed time windows (`Last 15 minutes` / `Last 24 hours`) with `*/15 * * * *` scheduled alerts, and the timeouts stopped.
+
+### Screenshots
+
+<details>
+<summary><strong>Snort IDS &amp; Custom Rules Screenshots (4)</strong></summary>
+
+- **Snort Rule Updates:**<br>
+  <img src="Screenshots/Phase%203/Snort/Snort-updates.png" alt="Snort Rule Updates">
+- **Snort DMZ Interface Running (IDS Mode):**<br>
+  <img src="Screenshots/Phase%203/Snort/Snort-interfaces.png" alt="Snort Interfaces">
+- **Custom Snort Rules (`local.rules`):**<br>
+  <img src="Screenshots/Phase%203/Snort/Snort-custom-rules.png" alt="Snort Custom Rules">
+- **Snort Alerts Verification:**<br>
+  <img src="Screenshots/Phase%203/Snort/Snort-alerts.png" alt="Snort Alerts">
+
+</details>
+
+<details>
+<summary><strong>pfSense Firewall &amp; Remote Logging Screenshots (3)</strong></summary>
+
+- **pfSense Remote Logging to Splunk (`10.0.99.5:5140`):**<br>
+  <img src="Screenshots/Phase%203/pfSense/pfSense-remote-logging.png" alt="pfSense Remote Logging">
+- **DMZ Firewall Pass Rule (`TCP 9997`):**<br>
+  <img src="Screenshots/Phase%203/pfSense/pfSense-dmz-rule.png" alt="pfSense DMZ Rule">
+- **CORP Firewall Pass Rule (`TCP 9997`):**<br>
+  <img src="Screenshots/Phase%203/pfSense/pfSense-CORP-TCP-9997.png" alt="pfSense CORP TCP 9997 Rule">
+
+</details>
+
+<details>
+<summary><strong>Splunk Indexes, Ingestion &amp; SOC Dashboard Screenshots (10)</strong></summary>
+
+- **Splunk Indexes (`firewall`, `ids`, `linux`, `windows`):**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-indexes.png" alt="Splunk Indexes">
+- **Forwarder Receiving Port (`TCP 9997`):**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-receive-data.png" alt="Splunk Receive Data">
+- **Syslog UDP Listener (`5140`):**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-syslog-udp.png" alt="Splunk Syslog UDP">
+- **DMZ Active Universal Forwarder Check:**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-active-forwarders.png" alt="Splunk Active Forwarders">
+- **Snort Alert Ingestion (`index=ids`):**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-snort-alert.png" alt="Splunk Snort Alert">
+- **DMZ `auth.log` Ingestion (`index=linux`):**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-auth-log.png" alt="Splunk Auth Log">
+- **`DC01` and pfSense Log Ingestion:**<br>
+  <img src="Screenshots/Phase%203/Splunk/SplunkDC01andpfSenseAlerts.png" alt="Splunk DC01 and pfSense Logs">
+- **All Four Indexes Live (`firewall`, `ids`, `linux`, `windows`):**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-all-custom-alerts.png" alt="Splunk All Indexes Live">
+- **Scheduled SSH SPL Alerts:**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-custom-ssh-alerts.png" alt="Splunk Custom SSH Alerts">
+- **Homelab SOC Overview Dashboard:**<br>
+  <img src="Screenshots/Phase%203/Splunk/Splunk-dashboard-complete.png" alt="Splunk SOC Dashboard Complete">
+
+</details>
