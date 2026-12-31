@@ -7,7 +7,7 @@ This homelab runs virtualized inside Oracle VirtualBox on a Windows 10 host mach
 - [x] **Phase 1:** VirtualBox networking, pfSense CE setup, subnetting, and firewall rules
 - [x] **Phase 2:** Ubuntu Server DMZ (OpenSSH and DVWA), Windows Server AD Domain Controller, Windows 10 client with Sysmon
 - [x] **Phase 3:** Snort IDS/IPS tuning, custom `local.rules`, and Splunk log ingestion and alerting
-- [ ] **Phase 4:** Controlled attack testing (Kali Linux and Atomic Red Team) and incident write-ups
+- [x] **Phase 4:** Controlled attack testing (Kali Linux and Atomic Red Team) and incident write-ups
 
 ---
 
@@ -360,3 +360,110 @@ I recreated three scheduled alerts (`*/15 * * * *` cron schedule) modeled after 
   <img src="Screenshots/Phase%203/Splunk/Splunk-dashboard-complete.png" alt="Splunk SOC Dashboard Complete">
 
 </details>
+
+## Phase 4: Controlled Attack Testing and Detection Verification
+
+I deployed a pre-built Kali Linux VirtualBox VM (`Lab-WAN`) outside pfSense as an external attack host and ran three controlled attacks against `DMZ` and `CORP`. After each run, I checked pfSense, Snort IDS, Windows Sysmon, and Splunk to confirm alerts fired, verify logs lined up, and note any blind spots.
+
+### Attack Box Setup (`Kali Linux`)
+
+| Component | Configuration |
+| :--- | :--- |
+| **OS** | Kali Linux 2026.3 (Pre-built VirtualBox 64-bit VM) |
+| **Resources** | 2 GB RAM, default virtual disk on secondary drive |
+| **Network** | `NAT Network: Lab-WAN` (`Intel PRO/1000 MT Desktop`) |
+| **pfSense `WAN` Changes** | Unchecked **Block private networks**; added temporary NAT port forwards for TCP `22` and `80` to `10.0.20.10` |
+
+### Scenario 1: Nmap SYN Scan and Hydra SSH Brute Force vs. `DMZ`
+
+From Kali on `Lab-WAN`, I ran an Nmap SYN scan and a short Hydra password burst against pfSense's `WAN` IP (forwarded to `10.0.20.10` on ports `22` and `80`).
+
+```bash
+sudo nmap -sS -p 1-100 <PFSENSE_WAN_IP>
+printf "wrong1\nwrong2\nwrong3\npassword\n123456\ntestpass\nadmin123\nletmein\n" > /tmp/pass.txt
+hydra -l <DMZ_USER> -P /tmp/pass.txt ssh://<PFSENSE_WAN_IP> -t 4
+```
+
+- **Detection & Verification:** Snort fired custom alerts `sid:1000001` (SYN scan threshold) and `sid:1000002` (SSH brute-force spike) on pfSense. Both the `Failed password` logs and Snort alerts showed up in Splunk (`index=ids` and `index=linux`).
+- **Takeaway / Mitigation:** Snort only sat on `DMZ`, so it missed scans pfSense dropped at `WAN`. Monitoring `WAN` as well closes that gap. On the SSH side, switching from password auth to SSH keys and adding rate limits or Fail2ban cuts down exposure.
+
+### Scenario 2: Web Reconnaissance and Exploitation vs. `DVWA`
+
+I ran a Nikto scan against the forwarded `DVWA` server (`http://<PFSENSE_WAN_IP>/`, set to **Low** security), then followed up with manual SQL injection (`' OR '1'='1`) and command injection (`127.0.0.1; id`) tests.
+
+```bash
+nikto -h http://<PFSENSE_WAN_IP>/ -Tuning 123b
+```
+
+- **Detection & Verification:** Nikto and the DVWA tests triggered HTTP scanner and exploit alerts in Splunk across `index=ids` and `index=firewall`.
+- **Takeaway / Mitigation:** In a production DMZ, web apps need parameterized queries, strict input validation, non-default credentials, and a reverse proxy or WAF in front of them instead of direct port forwards.
+
+### Scenario 3: Encoded PowerShell, File Drop, and Outbound Network Test on `WS01`
+
+I ran a benign UTF-16LE Base64 `-EncodedCommand` script on `WS01` to test MITRE ATT&CK `T1059.001` (PowerShell) and `T1027` (Obfuscated Commands) without disabling Windows Defender. The script also wrote a marker file to `%TEMP%\art_test.txt` and made an outbound connection.
+
+```powershell
+$cmd = 'whoami; hostname; Get-Date'
+$b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+powershell.exe -NoProfile -EncodedCommand $b64
+
+"atomic-style test $(Get-Date)" | Out-File -FilePath "$env:TEMP\art_test.txt" -Encoding ascii
+Invoke-WebRequest -Uri "[https://example.com](https://example.com)" -UseBasicParsing | Select-Object StatusCode
+```
+
+- **Detection & Verification:** Splunk correlated **Sysmon Event ID 1** (encoded `powershell.exe` process creation), **Event ID 11** (`art_test.txt` file creation), and **Event ID 3** (outbound TCP connection) in `index=windows` for host `WS01`:
+  ```spl
+  index=windows host="WS01" source="WinEventLog:Microsoft-Windows-Sysmon/Operational"
+  EventCode IN (1, 3, 11)
+  | search ("EncodedCommand" OR "art_test.txt" OR "1.1.1.1" OR "example.com" OR "powershell.exe")
+  | table _time, EventCode, Image, CommandLine, TargetFilename, DestinationIp, DestinationPort
+  | sort _time
+  ```
+- **Takeaway / Mitigation:** Putting Sysmon process, file, and network events into one query catches suspicious `-EncodedCommand` runs even when no network IDS rule fires.
+
+### Issues Run Into and Fixes
+
+- **Blocked `WAN` ports bypassing `DMZ` Snort:** Only ports `22` and `80` were forwarded, so pfSense dropped the other 98 ports from the Nmap scan at `WAN`. `DMZ` only saw 2 SYN packets, well under `sid:1000001`'s threshold of 15 in 5 seconds. Running fast SYN tests against forwarded ports, monitoring `WAN` directly, or both got the scan alert firing.
+- **Dashboard `Snort IDS Alerts Over Time` panel displaying 5 pages of zeroes:** The `timechart span=15m count` query was saved as a **Statistics Table** instead of a chart, so page 1 showed the oldest 5-hour block of empty buckets. Switching the visualization to a chart and checking raw events with `index=ids | head 10` confirmed alerts were coming in.
+- **DNS resolution failures on `WS01` during Scenario 3:** With `DC01` (`10.0.10.10`) powered off to save host RAM, `WS01` couldn't resolve `example.com` since its primary DNS points to `DC01`. Booting `DC01` restored resolution (testing directly by IP with `Test-NetConnection` also works) and generated the outbound **Sysmon Event ID 3** event.
+
+### Screenshots
+
+<details>
+<summary><strong>Scenario 1: Kali Nmap &amp; Hydra SSH Brute Force (3)</strong></summary>
+
+- **Kali Hydra SSH Brute-Force Output:**<br>
+  <img src="Screenshots/Phase%204/Kali-hydra-script.png" alt="Kali Hydra Output">
+- **pfSense Snort Alerts (Nmap &amp; SSH):**<br>
+  <img src="Screenshots/Phase%204/Snort-kali-alerts-sshnmap.png" alt="Snort Kali Alerts">
+- **Splunk Correlated Kali Alerts:**<br>
+  <img src="Screenshots/Phase%204/Splunk-kali-alerts.png" alt="Splunk Kali Alerts">
+
+</details>
+
+<details>
+<summary><strong>Scenario 2: DVWA Web Scan &amp; Injection Tests (4)</strong></summary>
+
+- **Kali Nikto Scan Results:**<br>
+  <img src="Screenshots/Phase%204/Kali-nikto-results.png" alt="Kali Nikto Results">
+- **DVWA SQL Injection:**<br>
+  <img src="Screenshots/Phase%204/DVWA-sql-injection.png" alt="DVWA SQL Injection">
+- **DVWA Command Injection:**<br>
+  <img src="Screenshots/Phase%204/DVWA-command-injection.png" alt="DVWA Command Injection">
+- **Splunk Post-Nikto &amp; Web Alerts:**<br>
+  <img src="Screenshots/Phase%204/Splunk-post-nikto-alerts.png" alt="Splunk Post-Nikto Alerts">
+
+</details>
+
+<details>
+<summary><strong>Scenario 3: `WS01` PowerShell &amp; Sysmon Correlation (3)</strong></summary>
+
+- **`WS01` Encoded PowerShell Test (Part 1):**<br>
+  <img src="Screenshots/Phase%204/WS01-powershell-script-1.png" alt="WS01 PowerShell Script 1">
+- **`WS01` Outbound Connection Test (Part 2):**<br>
+  <img src="Screenshots/Phase%204/WS01-powershell-script-2.png" alt="WS01 PowerShell Script 2">
+- **Splunk Sysmon Event IDs 1, 3, and 11 Correlation:**<br>
+  <img src="Screenshots/Phase%204/Splunk-post-powershell-scripts.png" alt="Splunk Post-PowerShell Alerts">
+
+</details>
+````
