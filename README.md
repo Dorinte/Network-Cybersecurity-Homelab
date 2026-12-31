@@ -408,7 +408,7 @@ $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
 powershell.exe -NoProfile -EncodedCommand $b64
 
 "atomic-style test $(Get-Date)" | Out-File -FilePath "$env:TEMP\art_test.txt" -Encoding ascii
-Invoke-WebRequest -Uri "[https://example.com](https://example.com)" -UseBasicParsing | Select-Object StatusCode
+Invoke-WebRequest -Uri "https://example.com" -UseBasicParsing | Select-Object StatusCode
 ```
 
 - **Detection & Verification:** Splunk correlated **Sysmon Event ID 1** (encoded `powershell.exe` process creation), **Event ID 11** (`art_test.txt` file creation), and **Event ID 3** (outbound TCP connection) in `index=windows` for host `WS01`:
